@@ -1,0 +1,9 @@
+# Large binary packages (upload Nitro_For_All.exe to GitHub Releases instead of Git LFS/repo)
+NitroSense_Acer_5.2.84_W11x64/
+Nitro_For_All.exe
+Setup-NitroSense.exe
+*.zip
+*.cab
+*.asar
+*.dll
+*.log
