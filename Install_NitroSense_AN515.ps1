@@ -173,11 +173,19 @@ Write-Host "  -> Prerequisites installed." -ForegroundColor Green
 Write-Host "[5/8] Deploying Battery & Diagnostic Agent Services..." -ForegroundColor Yellow
 $sys32 = [Environment]::GetFolderPath([Environment+SpecialFolder]::System)
 
+$isAcer = $sysManufacturer -match "Acer"
 $agents = @(
-    @{ Folder = "AcerDIAgent"; Exe = "AcerDIAgent.exe"; Service = "AcerDIAgentSvis"; Display = "Acer Device Information Agent" },
-    @{ Folder = "AcerCCAgent"; Exe = "AcerCCAgent.exe"; Service = "AcerCCAgentSvis"; Display = "Acer Care Center Service" },
-    @{ Folder = "AcerQAAgent"; Exe = "AcerQAAgent.exe"; Service = "AcerQAAgentSvis"; Display = "Acer Quick Access Service" }
+    @{ Folder = "AcerDIAgent"; Exe = "AcerDIAgent.exe"; Service = "AcerDIAgentSvis"; Display = "Acer Device Information Agent" }
 )
+if ($isAcer) {
+    $agents += @{ Folder = "AcerCCAgent"; Exe = "AcerCCAgent.exe"; Service = "AcerCCAgentSvis"; Display = "Acer Care Center Service" }
+    $agents += @{ Folder = "AcerQAAgent"; Exe = "AcerQAAgent.exe"; Service = "AcerQAAgentSvis"; Display = "Acer Quick Access Service" }
+} else {
+    Start-Process "sc.exe" -ArgumentList "stop AcerCCAgentSvis" -Wait -NoNewWindow
+    Start-Process "sc.exe" -ArgumentList "delete AcerCCAgentSvis" -Wait -NoNewWindow
+    Start-Process "sc.exe" -ArgumentList "stop AcerQAAgentSvis" -Wait -NoNewWindow
+    Start-Process "sc.exe" -ArgumentList "delete AcerQAAgentSvis" -Wait -NoNewWindow
+}
 foreach ($ag in $agents) {
     $src = "$pkgDir\$($ag.Folder)"
     if (Test-Path $src) {
@@ -195,8 +203,8 @@ Write-Host "  -> Diagnostic & Battery services configured." -ForegroundColor Gre
 Write-Host "[6/8] Binding Hardware Device Nodes & Drivers..." -ForegroundColor Yellow
 $devcon = "$pkgDir\AcerService\devcon.exe"
 if (Test-Path $devcon) {
-    & $devcon install "$pkgDir\AgentService\driver\PredatorServiceExtension.inf" "ACPI\VEN_1025&DEV_165F" 2>&1 | Out-Null
-    & $devcon install "$pkgDir\AgentService\driver\PredatorService.inf" "SWC\VEN_1025&DEV_165F&SWComp_AcerAgentServiceDriver" 2>&1 | Out-Null
+    & $devcon install "$pkgDir\AgentService\driver\PredatorServiceExtension.inf" "ACPI\VEN_1025&DEV_165F&SUBSYS_10021025" 2>&1 | Out-Null
+    & $devcon install "$pkgDir\AgentService\driver\PredatorService.inf" "SWC\SWComp_AcerNBAgentServiceDriver" 2>&1 | Out-Null
     & $devcon install "$pkgDir\AcerService\driver\ext\AcerServiceExtension.inf" "ACPI\VEN_1025&DEV_165F&SUBSYS_10021025" 2>&1 | Out-Null
     & $devcon install "$pkgDir\AcerService\driver\swc\AcerServiceComponent.inf" "SWC\SWComp_AcerServiceComponent" 2>&1 | Out-Null
     & $devcon install "$pkgDir\AcerSystemMonitorService\SysMonitorServiceExtension.inf" "ACPI\VEN_1025&DEV_165F&SUBSYS_10011025" 2>&1 | Out-Null

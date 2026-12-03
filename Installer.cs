@@ -767,9 +767,24 @@ namespace NitroSenseInstaller
         {
             string sys32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
 
+            // AcerDIAgent handles battery diagnostics and runs cleanly across all brands
             DeploySingleAgent("AcerDIAgent", "AcerDIAgent.exe", "AcerDIAgentSvis", "Acer Device Information Agent", sys32);
-            DeploySingleAgent("AcerCCAgent", "AcerCCAgent.exe", "AcerCCAgentSvis", "Acer Care Center Service", sys32);
-            DeploySingleAgent("AcerQAAgent", "AcerQAAgent.exe", "AcerQAAgentSvis", "Acer Quick Access Service", sys32);
+
+            // AcerCCAgent and AcerQAAgent probe Acer-specific SMBIOS/WMI tables and can crash (0xc0000005) on non-Acer PCs
+            bool isAcer = sysManufacturer.IndexOf("Acer", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (isAcer)
+            {
+                DeploySingleAgent("AcerCCAgent", "AcerCCAgent.exe", "AcerCCAgentSvis", "Acer Care Center Service", sys32);
+                DeploySingleAgent("AcerQAAgent", "AcerQAAgent.exe", "AcerQAAgentSvis", "Acer Quick Access Service", sys32);
+            }
+            else
+            {
+                Log("Non-Acer system detected: skipping AcerCCAgent/AcerQAAgent to prevent WMI crash.");
+                RunProcess("sc.exe", "stop AcerCCAgentSvis");
+                RunProcess("sc.exe", "delete AcerCCAgentSvis");
+                RunProcess("sc.exe", "stop AcerQAAgentSvis");
+                RunProcess("sc.exe", "delete AcerQAAgentSvis");
+            }
         }
 
         private void DeploySingleAgent(string folderName, string exeName, string serviceName, string displayName, string sys32)
@@ -799,8 +814,8 @@ namespace NitroSenseInstaller
             string devcon = Path.Combine(pkgDir, @"AcerService\devcon.exe");
             if (File.Exists(devcon))
             {
-                RunProcess(devcon, string.Format("install \"{0}\\AgentService\\driver\\PredatorServiceExtension.inf\" \"ACPI\\VEN_1025&DEV_165F\"", pkgDir));
-                RunProcess(devcon, string.Format("install \"{0}\\AgentService\\driver\\PredatorService.inf\" \"SWC\\VEN_1025&DEV_165F&SWComp_AcerAgentServiceDriver\"", pkgDir));
+                RunProcess(devcon, string.Format("install \"{0}\\AgentService\\driver\\PredatorServiceExtension.inf\" \"ACPI\\VEN_1025&DEV_165F&SUBSYS_10021025\"", pkgDir));
+                RunProcess(devcon, string.Format("install \"{0}\\AgentService\\driver\\PredatorService.inf\" \"SWC\\SWComp_AcerNBAgentServiceDriver\"", pkgDir));
                 RunProcess(devcon, string.Format("install \"{0}\\AcerService\\driver\\ext\\AcerServiceExtension.inf\" \"ACPI\\VEN_1025&DEV_165F&SUBSYS_10021025\"", pkgDir));
                 RunProcess(devcon, string.Format("install \"{0}\\AcerService\\driver\\swc\\AcerServiceComponent.inf\" \"SWC\\SWComp_AcerServiceComponent\"", pkgDir));
                 RunProcess(devcon, string.Format("install \"{0}\\AcerSystemMonitorService\\SysMonitorServiceExtension.inf\" \"ACPI\\VEN_1025&DEV_165F&SUBSYS_10011025\"", pkgDir));
